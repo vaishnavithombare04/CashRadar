@@ -1,4 +1,4 @@
-# Vaish Module — Module 1: Authentication & Authorization
+# CashRadar — Vaish Module (Module 1: Authentication & Authorization)
 
 **Owner:** Vaish  
 **Module Scope:** Strictly Module 1 (Authentication & Authorization). No other modules were touched.

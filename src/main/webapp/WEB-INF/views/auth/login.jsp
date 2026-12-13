@@ -6,12 +6,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign In | Smart ATM System</title>
+    <title>Sign In | CashRadar</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/auth.css">
 </head>
 <body>
 <header class="auth-header">
-    <a href="${pageContext.request.contextPath}/">Smart ATM Locator</a>
+    <a href="${pageContext.request.contextPath}/">CashRadar</a>
     <nav class="nav-links">
         <a href="${pageContext.request.contextPath}/">Home</a>
         <a href="${pageContext.request.contextPath}/register">Register</a>
