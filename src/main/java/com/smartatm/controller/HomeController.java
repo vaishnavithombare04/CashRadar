@@ -13,7 +13,7 @@ public class HomeController {
 
     @GetMapping("/")
     public String home(Model model) {
-        model.addAttribute("appTitle", "Smart ATM Cash Availability & Locator System");
+        model.addAttribute("appTitle", "CashRadar — Smart ATM Cash Availability & Locator System");
         return "welcome";
     }
 }
