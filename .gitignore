@@ -1,0 +1,14 @@
+# Build outputs
+target/
+*.war
+*.jar
+
+# STS / Eclipse metadata
+.classpath
+.project
+.settings/
+
+# Local secrets & logs
+application-local.properties
+src/main/resources/application-local.properties
+*.log
