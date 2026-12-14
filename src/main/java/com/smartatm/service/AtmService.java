@@ -1,118 +1,228 @@
 package com.smartatm.service;
 
-import java.util.List;
-
-import org.springframework.stereotype.Service;
-
+import com.smartatm.dto.AtmFormDto;
 import com.smartatm.entity.Atm;
 import com.smartatm.enums.OperationalStatus;
+import com.smartatm.exception.AtmNotFoundException;
+import com.smartatm.exception.DuplicateAtmCodeException;
 import com.smartatm.repository.AtmRepository;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/*
- * Our service needs access to AtmRepository because it must check duplicate codes 
- * and save ATM records.*/
-
+/**
+ * Manages ATM Master CRUD, operational status transitions, and soft activation/deactivation.
+ * ATMs are never hard-deleted so historical cash updates, issues, and audit logs remain intact.
+ */
 @Service
 public class AtmService {
-	private final AtmRepository atmRepository;//To store the repository object so service methods can use it
-	
-	/*Spring sees that your AtmService constructor requires an AtmRepository.
 
-Spring already masnages the repository bean because it extends JpaRepository.
+    private static final Logger log = LoggerFactory.getLogger(AtmService.class);
 
-So Spring provides that repository object when creating AtmService.*/
-	public AtmService(AtmRepository atmRepository){
-		this.atmRepository=atmRepository;//"Take the repository object Spring gives to my constructor and store it in my class-level variable."
-	}
-	
-	public  Atm createAtm(Atm atm) {
-		if(atmRepository.existsByAtmCode(atm.getAtmCode())) {
-			throw new RuntimeException("ATM code already exists!");
-		}
-		
-		return atmRepository.save(atm);
-	}
-	
-	public List<Atm> getAllAtms(){
-		
-		return atmRepository.findAll();
-		
-	}
-	public Atm getAtmById(Long id) {
-	   return atmRepository.findById(id).orElseThrow(()-> new RuntimeException("atm not found"));//With orElseThrow(), you're extracting the actual ATM object.
-	}
-	
-	public Atm updateAtm(Long id, Atm updatedAtm) {
+    private final AtmRepository atmRepository;
 
-	    // 1. Find the existing ATM
-	    Atm existingAtm = atmRepository.findById(id)
-	            .orElseThrow(() -> new RuntimeException("ATM not found"));
+    public AtmService(AtmRepository atmRepository) {
+        this.atmRepository = atmRepository;
+    }
 
-	  if(atmRepository.existsByAtmCodeAndAtmIdNot(updatedAtm.getAtmCode(),existingAtm.getAtmId())) {
-		  throw new RuntimeException("Atm code already exists!");
-		  
-	  }
-	 
-	    // 2. Update editable fields
-	    existingAtm.setBranchName(updatedAtm.getBranchName());
-	    if (updatedAtm.getCity() != null) {
-	        existingAtm.setCity(updatedAtm.getCity());
-	    }
-	    existingAtm.setAtmCode(updatedAtm.getAtmCode());
-	    existingAtm.setAddressLine(updatedAtm.getAddressLine());
-	    
-	    existingAtm.setState(updatedAtm.getState());
+    /**
+     * Creates a new ATM record from validated form data after verifying atmCode uniqueness.
+     */
+    @Transactional
+    public Atm createAtm(AtmFormDto formDto) {
+        String normalizedCode = normalizeCode(formDto.getAtmCode());
+        if (atmRepository.existsByAtmCode(normalizedCode)) {
+            throw new DuplicateAtmCodeException("ATM code '" + normalizedCode + "' already exists.");
+        }
 
-	    existingAtm.setPinCode(updatedAtm.getPinCode());
-	    existingAtm.setContactDetails(updatedAtm.getContactDetails());
-	    
-	    existingAtm.setArea(updatedAtm.getArea());
-	    // 3. Save and return updated ATM
-	    return atmRepository.save(existingAtm);
-	}
-	
-	public Atm updateOperationalStatus(Long id, OperationalStatus newStatus) {
+        Atm atm = new Atm();
+        applyFormToEntity(formDto, normalizedCode, atm);
+        atm.setActive(true);
 
-	    Atm existingAtm = atmRepository.findById(id)
-	            .orElseThrow(() -> new RuntimeException("ATM not found"));
+        Atm saved = atmRepository.save(atm);
+        // TODO (Module 8): Record CREATE_ATM in audit_logs via AuditService
+        log.info("Created ATM id={} code={} status={}", saved.getAtmId(), saved.getAtmCode(), saved.getOperationalStatus());
+        return saved;
+    }
 
-	    existingAtm.setOperationalStatus(newStatus);
+    /**
+     * Entity-based overload preserved for existing REST endpoint compatibility.
+     */
+    @Transactional
+    public Atm createAtm(Atm atm) {
+        return createAtm(toFormDto(atm));
+    }
 
-	    return atmRepository.save(existingAtm);
-	}
-	public Atm deactivateAtm(Long id) {
-		 Atm existingAtm = atmRepository.findById(id)
-		            .orElseThrow(() -> new RuntimeException("ATM not found"));
+    @Transactional(readOnly = true)
+    public List<Atm> getAllAtms() {
+        return atmRepository.findAllByOrderByCreatedAtDesc();
+    }
 
-		  if (Boolean.FALSE.equals(existingAtm.getActive())) {
-		        throw new RuntimeException("ATM is already deactivated!");
-		    }
-		 existingAtm.setActive(false);
+    @Transactional(readOnly = true)
+    public Atm getAtmById(Long id) {
+        return findAtmOrThrow(id);
+    }
 
-		return atmRepository.save(existingAtm);
-	}
-	
-	public Atm activateAtm(Long id) {
+    @Transactional(readOnly = true)
+    public AtmFormDto getAtmFormById(Long id) {
+        return toFormDto(findAtmOrThrow(id));
+    }
 
-	    // 1. Find the existing ATM
-	    Atm existingAtm = atmRepository.findById(id)
-	            .orElseThrow(() -> new RuntimeException("ATM not found"));
+    /**
+     * Updates an existing ATM record while ensuring the new atmCode does not collide with another ATM.
+     */
+    @Transactional
+    public Atm updateAtm(Long id, AtmFormDto formDto) {
+        Atm existingAtm = findAtmOrThrow(id);
+        String normalizedCode = normalizeCode(formDto.getAtmCode());
 
-	    // 2. Check whether ATM is already active
-	    if (Boolean.TRUE.equals(existingAtm.getActive())) {
-	        throw new RuntimeException("ATM is already active!");
-	    }
+        if (atmRepository.existsByAtmCodeAndAtmIdNot(normalizedCode, existingAtm.getAtmId())) {
+            throw new DuplicateAtmCodeException("ATM code '" + normalizedCode + "' already exists.");
+        }
 
-	    // 3. Activate the ATM
-	    existingAtm.setActive(true);
+        OperationalStatus previousStatus = existingAtm.getOperationalStatus();
+        applyFormToEntity(formDto, normalizedCode, existingAtm);
 
-	    // 4. Save and return the updated ATM
-	    return atmRepository.save(existingAtm);
-	}
-	public List<Atm> getAllActiveAtms() {
-	    return atmRepository.findByActiveTrue();
-	}
-	public List<Atm> getAtmsByStatus(OperationalStatus status) {
-	    return atmRepository.findByOperationalStatus(status);
-	}
+        Atm saved = atmRepository.save(existingAtm);
+        if (previousStatus != saved.getOperationalStatus()) {
+            // TODO (Module 8): Record ATM_STATUS_CHANGE (previousStatus -> newStatus) in audit_logs
+            log.info("Updated ATM id={} status {} -> {}", saved.getAtmId(), previousStatus, saved.getOperationalStatus());
+        } else {
+            // TODO (Module 8): Record UPDATE_ATM in audit_logs via AuditService
+            log.info("Updated ATM id={} code={}", saved.getAtmId(), saved.getAtmCode());
+        }
+        return saved;
+    }
+
+    /**
+     * Entity-based overload preserved for existing REST endpoint compatibility.
+     */
+    @Transactional
+    public Atm updateAtm(Long id, Atm updatedAtm) {
+        return updateAtm(id, toFormDto(updatedAtm));
+    }
+
+    /**
+     * Updates only the operational status (ACTIVE, OUT_OF_SERVICE, TEMPORARILY_CLOSED) of an ATM.
+     */
+    @Transactional
+    public Atm updateOperationalStatus(Long id, OperationalStatus newStatus) {
+        if (newStatus == null) {
+            throw new IllegalArgumentException("Operational status must not be null.");
+        }
+        Atm existingAtm = findAtmOrThrow(id);
+        OperationalStatus previousStatus = existingAtm.getOperationalStatus();
+        existingAtm.setOperationalStatus(newStatus);
+
+        Atm saved = atmRepository.save(existingAtm);
+        // TODO (Module 8): Record ATM_STATUS_CHANGE (previousStatus -> newStatus) in audit_logs
+        log.info("Changed ATM id={} operationalStatus {} -> {}", saved.getAtmId(), previousStatus, newStatus);
+        return saved;
+    }
+
+    /**
+     * Toggles the active flag (soft activate/deactivate) without deleting historical records.
+     */
+    @Transactional
+    public Atm toggleActive(Long id) {
+        Atm existingAtm = findAtmOrThrow(id);
+        boolean nextActive = !existingAtm.isActive();
+        existingAtm.setActive(nextActive);
+
+        Atm saved = atmRepository.save(existingAtm);
+        // TODO (Module 8): Record ACTIVATE_ATM / DEACTIVATE_ATM in audit_logs via AuditService
+        log.info("Toggled ATM id={} active={}", saved.getAtmId(), nextActive);
+        return saved;
+    }
+
+    @Transactional
+    public Atm deactivateAtm(Long id) {
+        Atm existingAtm = findAtmOrThrow(id);
+        if (!existingAtm.isActive()) {
+            throw new IllegalStateException("ATM is already deactivated.");
+        }
+        existingAtm.setActive(false);
+
+        Atm saved = atmRepository.save(existingAtm);
+        // TODO (Module 8): Record DEACTIVATE_ATM in audit_logs via AuditService
+        log.info("Deactivated ATM id={} code={}", saved.getAtmId(), saved.getAtmCode());
+        return saved;
+    }
+
+    @Transactional
+    public Atm activateAtm(Long id) {
+        Atm existingAtm = findAtmOrThrow(id);
+        if (existingAtm.isActive()) {
+            throw new IllegalStateException("ATM is already active.");
+        }
+        existingAtm.setActive(true);
+
+        Atm saved = atmRepository.save(existingAtm);
+        // TODO (Module 8): Record ACTIVATE_ATM in audit_logs via AuditService
+        log.info("Activated ATM id={} code={}", saved.getAtmId(), saved.getAtmCode());
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Atm> getAllActiveAtms() {
+        return atmRepository.findByActiveTrue();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Atm> getAtmsByStatus(OperationalStatus status) {
+        return atmRepository.findByOperationalStatus(status);
+    }
+
+    private Atm findAtmOrThrow(Long id) {
+        return atmRepository.findById(id)
+                .orElseThrow(() -> new AtmNotFoundException("ATM not found with id: " + id));
+    }
+
+    private void applyFormToEntity(AtmFormDto dto, String normalizedCode, Atm target) {
+        target.setAtmCode(normalizedCode);
+        target.setBranchName(trimRequired(dto.getBranchName()));
+        target.setAddressLine(trimRequired(dto.getAddressLine()));
+        target.setArea(trimRequired(dto.getArea()));
+        target.setCity(trimRequired(dto.getCity()));
+        target.setState(trimRequired(dto.getState()));
+        target.setPinCode(trimRequired(dto.getPinCode()));
+        target.setContactDetails(trimToNull(dto.getContactDetails()));
+        target.setOperationalStatus(
+                dto.getOperationalStatus() != null ? dto.getOperationalStatus() : OperationalStatus.ACTIVE
+        );
+    }
+
+    private AtmFormDto toFormDto(Atm atm) {
+        AtmFormDto dto = new AtmFormDto();
+        dto.setAtmId(atm.getAtmId());
+        dto.setAtmCode(atm.getAtmCode());
+        dto.setBranchName(atm.getBranchName());
+        dto.setAddressLine(atm.getAddressLine());
+        dto.setArea(atm.getArea());
+        dto.setCity(atm.getCity());
+        dto.setState(atm.getState());
+        dto.setPinCode(atm.getPinCode());
+        dto.setContactDetails(atm.getContactDetails());
+        dto.setOperationalStatus(atm.getOperationalStatus() != null ? atm.getOperationalStatus() : OperationalStatus.ACTIVE);
+        dto.setActive(atm.isActive());
+        return dto;
+    }
+
+    private String normalizeCode(String atmCode) {
+        return atmCode == null ? "" : atmCode.trim().toUpperCase();
+    }
+
+    private String trimRequired(String value) {
+        return value == null ? null : value.trim();
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
 }

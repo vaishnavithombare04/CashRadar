@@ -1,7 +1,7 @@
 package com.smartatm.exception;
 
 /**
- * Thrown when a requested ATM does not exist or is inactive for public/customer access.
+ * Thrown when an ATM record cannot be found for the requested identifier.
  */
 public class AtmNotFoundException extends RuntimeException {
 
