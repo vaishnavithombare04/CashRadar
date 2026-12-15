@@ -125,6 +125,10 @@
                                         <div class="actions-cell">
                                             <a href="${pageContext.request.contextPath}/admin/atms/edit/${atm.atmId}"
                                                class="btn btn-secondary btn-sm">Edit</a>
+                                            <a href="${pageContext.request.contextPath}/admin/cash/update/${atm.atmId}"
+                                               class="btn btn-secondary btn-sm">Update Cash</a>
+                                            <a href="${pageContext.request.contextPath}/admin/cash/history/${atm.atmId}"
+                                               class="btn btn-secondary btn-sm">Cash History</a>
 
                                             <form method="post"
                                                   action="${pageContext.request.contextPath}/admin/atms/toggle/${atm.atmId}"

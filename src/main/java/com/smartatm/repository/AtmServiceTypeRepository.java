@@ -15,4 +15,6 @@ public interface AtmServiceTypeRepository extends JpaRepository<AtmServiceType, 
     List<AtmServiceType> findAllByOrderByServiceNameAsc();
 
     Optional<AtmServiceType> findByServiceNameIgnoreCase(String serviceName);
+
+    boolean existsByServiceNameIgnoreCase(String serviceName);
 }
