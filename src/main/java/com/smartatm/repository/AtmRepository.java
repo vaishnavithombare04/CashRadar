@@ -70,4 +70,19 @@ public interface AtmRepository extends JpaRepository<Atm, Long> {
             @Param("filterByServices") boolean filterByServices,
             @Param("serviceIds") Collection<Long> serviceIds,
             Pageable pageable);
+
+    @Query("SELECT a.city, COUNT(a), SUM(CASE WHEN a.active = true THEN 1 ELSE 0 END) "
+         + "FROM Atm a GROUP BY a.city ORDER BY COUNT(a) DESC, a.city ASC")
+    List<Object[]> countAtmsByCity();
+
+    @Query("SELECT a.city, a.area, COUNT(a), SUM(CASE WHEN a.active = true THEN 1 ELSE 0 END) "
+         + "FROM Atm a GROUP BY a.city, a.area ORDER BY a.city ASC, a.area ASC")
+    List<Object[]> countAtmsByArea();
+
+    @Query("SELECT a.operationalStatus, COUNT(a) FROM Atm a WHERE a.active = true GROUP BY a.operationalStatus")
+    List<Object[]> countActiveAtmsByOperationalStatus();
+
+    long countByActiveTrue();
+
+    long countByActiveFalse();
 }

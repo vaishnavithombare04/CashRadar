@@ -86,17 +86,17 @@ INSERT IGNORE INTO cash_denominations (denomination_value, is_active) VALUES
     (500, 1);
 
 -- 3. Seed Sample ATMs (8 active, 1 inactive to verify customer search hides inactive records)
-INSERT IGNORE INTO atms (atm_code, branch_name, address_line, area, city, state, pin_code, contact_details, operational_status, active) VALUES
-    ('ATM-PUN-001', 'Kothrud Main Branch ATM', 'Plot 14, Paud Road, Near Karve Statue', 'Kothrud', 'Pune', 'Maharashtra', '411038', '020-25431100', 'ACTIVE', 1),
-    ('ATM-PUN-002', 'Shivajinagar FC Road ATM', '118 Fergusson College Road, Ground Floor', 'Shivajinagar', 'Pune', 'Maharashtra', '411004', '020-25532200', 'ACTIVE', 1),
-    ('ATM-PUN-003', 'Hinjewadi Phase 1 IT Park ATM', 'Quadron Square Lobby, Phase 1', 'Hinjewadi', 'Pune', 'Maharashtra', '411057', '020-22933300', 'ACTIVE', 1),
-    ('ATM-PUN-004', 'Viman Nagar Phoenix ATM', 'East Court Entrance, Nagar Road', 'Viman Nagar', 'Pune', 'Maharashtra', '411014', '020-26634400', 'ACTIVE', 1),
-    ('ATM-PUN-005', 'Aundh ITI Road ATM', 'Shop 4, Harmony Arcade, ITI Road', 'Aundh', 'Pune', 'Maharashtra', '411007', '020-25885500', 'ACTIVE', 1),
-    ('ATM-PUN-006', 'Baner High Street ATM', 'Near Pancard Club Road Junction', 'Baner', 'Pune', 'Maharashtra', '411045', '020-27296600', 'ACTIVE', 1),
-    ('ATM-PUN-007', 'Deccan Gymkhana ATM', 'Jangli Maharaj Road Corner', 'Deccan', 'Pune', 'Maharashtra', '411004', '020-25517700', 'ACTIVE', 1),
-    ('ATM-MUM-001', 'Andheri West Link Road ATM', '12 Crystal Plaza, New Link Road', 'Andheri West', 'Mumbai', 'Maharashtra', '400053', '022-26731100', 'OUT_OF_SERVICE', 1),
-    ('ATM-MUM-002', 'Bandra Kurla Complex ATM', 'G Block, Avenue 3', 'BKC', 'Mumbai', 'Maharashtra', '400051', '022-26542200', 'TEMPORARILY_CLOSED', 1),
-    ('ATM-PUN-999', 'Legacy Decommissioned ATM', 'Old Station Road', 'Camp', 'Pune', 'Maharashtra', '411001', '020-26120000', 'OUT_OF_SERVICE', 0);
+INSERT IGNORE INTO atms (atm_code, branch_name, address_line, area, city, state, pin_code, contact_details, operational_status, active, created_at) VALUES
+    ('ATM-PUN-001', 'Kothrud Main Branch ATM', 'Plot 14, Paud Road, Near Karve Statue', 'Kothrud', 'Pune', 'Maharashtra', '411038', '020-25431100', 'ACTIVE', 1, NOW(6)),
+    ('ATM-PUN-002', 'Shivajinagar FC Road ATM', '118 Fergusson College Road, Ground Floor', 'Shivajinagar', 'Pune', 'Maharashtra', '411004', '020-25532200', 'ACTIVE', 1, NOW(6)),
+    ('ATM-PUN-003', 'Hinjewadi Phase 1 IT Park ATM', 'Quadron Square Lobby, Phase 1', 'Hinjewadi', 'Pune', 'Maharashtra', '411057', '020-22933300', 'ACTIVE', 1, NOW(6)),
+    ('ATM-PUN-004', 'Viman Nagar Phoenix ATM', 'East Court Entrance, Nagar Road', 'Viman Nagar', 'Pune', 'Maharashtra', '411014', '020-26634400', 'ACTIVE', 1, NOW(6)),
+    ('ATM-PUN-005', 'Aundh ITI Road ATM', 'Shop 4, Harmony Arcade, ITI Road', 'Aundh', 'Pune', 'Maharashtra', '411007', '020-25885500', 'ACTIVE', 1, NOW(6)),
+    ('ATM-PUN-006', 'Baner High Street ATM', 'Near Pancard Club Road Junction', 'Baner', 'Pune', 'Maharashtra', '411045', '020-27296600', 'ACTIVE', 1, NOW(6)),
+    ('ATM-PUN-007', 'Deccan Gymkhana ATM', 'Jangli Maharaj Road Corner', 'Deccan', 'Pune', 'Maharashtra', '411004', '020-25517700', 'ACTIVE', 1, NOW(6)),
+    ('ATM-MUM-001', 'Andheri West Link Road ATM', '12 Crystal Plaza, New Link Road', 'Andheri West', 'Mumbai', 'Maharashtra', '400053', '022-26731100', 'OUT_OF_SERVICE', 1, NOW(6)),
+    ('ATM-MUM-002', 'Bandra Kurla Complex ATM', 'G Block, Avenue 3', 'BKC', 'Mumbai', 'Maharashtra', '400051', '022-26542200', 'TEMPORARILY_CLOSED', 1, NOW(6)),
+    ('ATM-PUN-999', 'Legacy Decommissioned ATM', 'Old Station Road', 'Camp', 'Pune', 'Maharashtra', '411001', '020-26120000', 'OUT_OF_SERVICE', 0, NOW(6));
 
 -- 4. Map Services to ATMs
 INSERT IGNORE INTO atm_service_mapping (atm_id, service_id)
