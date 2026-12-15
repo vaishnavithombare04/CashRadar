@@ -37,6 +37,10 @@ public interface CashUpdateRepository extends JpaRepository<CashUpdate, Long> {
          + "ORDER BY c.updateTime DESC")
     List<CashUpdate> findLatestUpdatesForActiveAtms(Pageable pageable);
 
+    @Query("SELECT c FROM CashUpdate c JOIN FETCH c.atm LEFT JOIN FETCH c.updatedBy "
+         + "ORDER BY c.updateTime DESC, c.cashUpdateId DESC")
+    List<CashUpdate> findRecentCashUpdates(Pageable pageable);
+
     @Query("SELECT d.denomination.denominationValue, COALESCE(SUM(d.noteCount), 0), "
          + "COALESCE(SUM(d.estimatedAmount), 0) "
          + "FROM CashUpdateDetail d "

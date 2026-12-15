@@ -1,20 +1,29 @@
 package com.smartatm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.smartatm.dto.AuditFilterCriteriaDto;
 import com.smartatm.dto.AuditLogViewDto;
+import com.smartatm.dto.UserSummaryDto;
+import com.smartatm.entity.User;
+import com.smartatm.enums.Role;
 import com.smartatm.security.CustomUserDetailsService;
 import com.smartatm.security.SecurityConfig;
 import com.smartatm.service.AuditService;
+import com.smartatm.service.UserManagementService;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -29,7 +38,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Web MVC & Spring Security tests for SystemAdminController audit log access and filtering.
+ * Web MVC & Spring Security tests for SystemAdminController audit log and user management routes.
  */
 @WebMvcTest(SystemAdminController.class)
 @Import(SecurityConfig.class)
@@ -40,6 +49,9 @@ class SystemAdminControllerTest {
 
     @MockBean
     private AuditService auditService;
+
+    @MockBean
+    private UserManagementService userManagementService;
 
     @MockBean
     private CustomUserDetailsService customUserDetailsService;
@@ -121,5 +133,85 @@ class SystemAdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/audit-log"))
                 .andExpect(model().attribute("errorMessage", "From date cannot be after To date."));
+    }
+
+    @Test
+    @WithMockUser(roles = "OPS_ADMIN")
+    void usersPage_asOpsAdmin_isForbidden() throws Exception {
+        mockMvc.perform(get("/sysadmin/users"))
+                .andExpect(status().isForbidden())
+                .andExpect(forwardedUrl("/access-denied"));
+    }
+
+    @Test
+    @WithMockUser(username = "sysadmin@cashradar.in", roles = "SYS_ADMIN")
+    void usersPage_asSysAdmin_returnsUserManagementView() throws Exception {
+        UserSummaryDto userDto = new UserSummaryDto();
+        userDto.setUserId(1L);
+        userDto.setFullName("Sys Admin");
+        userDto.setEmail("sysadmin@cashradar.in");
+        userDto.setRole(Role.ROLE_SYS_ADMIN);
+        userDto.setActive(true);
+
+        when(userManagementService.getAllUsers()).thenReturn(List.of(userDto));
+        when(userManagementService.findUserIdByEmail("sysadmin@cashradar.in")).thenReturn(1L);
+
+        mockMvc.perform(get("/sysadmin/users"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/user-management"))
+                .andExpect(model().attributeExists("users", "roles", "currentAdminId"));
+    }
+
+    @Test
+    @WithMockUser(username = "sysadmin@cashradar.in", roles = "SYS_ADMIN")
+    void updateUserRole_validWithCsrf_redirectsWithSuccessFlash() throws Exception {
+        User updated = new User();
+        updated.setUserId(5L);
+        updated.setEmail("customer@cashradar.in");
+        updated.setRole(Role.ROLE_OPS_ADMIN);
+
+        when(userManagementService.findUserIdByEmail("sysadmin@cashradar.in")).thenReturn(1L);
+        when(userManagementService.updateUserRole(5L, Role.ROLE_OPS_ADMIN, 1L)).thenReturn(updated);
+
+        mockMvc.perform(post("/sysadmin/users/5/role")
+                        .with(csrf())
+                        .param("role", "ROLE_OPS_ADMIN"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sysadmin/users"))
+                .andExpect(flash().attributeExists("successMessage"));
+    }
+
+    @Test
+    @WithMockUser(username = "sysadmin@cashradar.in", roles = "SYS_ADMIN")
+    void updateUserRole_missingCsrf_isForbidden() throws Exception {
+        mockMvc.perform(post("/sysadmin/users/5/role")
+                        .param("role", "ROLE_OPS_ADMIN"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "sysadmin@cashradar.in", roles = "SYS_ADMIN")
+    void updateUserRole_invalidRoleParam_redirectsWithErrorFlash() throws Exception {
+        mockMvc.perform(post("/sysadmin/users/5/role")
+                        .with(csrf())
+                        .param("role", "INVALID_ROLE"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sysadmin/users"))
+                .andExpect(flash().attributeExists("errorMessage"));
+    }
+
+    @Test
+    @WithMockUser(username = "sysadmin@cashradar.in", roles = "SYS_ADMIN")
+    void updateUserRole_selfDemotionRejected_redirectsWithErrorFlash() throws Exception {
+        when(userManagementService.findUserIdByEmail("sysadmin@cashradar.in")).thenReturn(1L);
+        when(userManagementService.updateUserRole(1L, Role.ROLE_CUSTOMER, 1L))
+                .thenThrow(new IllegalStateException("Administrators cannot demote their own role."));
+
+        mockMvc.perform(post("/sysadmin/users/1/role")
+                        .with(csrf())
+                        .param("role", "ROLE_CUSTOMER"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/sysadmin/users"))
+                .andExpect(flash().attribute("errorMessage", "Administrators cannot demote their own role."));
     }
 }
