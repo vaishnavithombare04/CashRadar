@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Form-backing DTO for creating and editing ATM master records.
@@ -53,6 +55,8 @@ public class AtmFormDto {
     private OperationalStatus operationalStatus = OperationalStatus.ACTIVE;
 
     private boolean active = true;
+
+    private List<Long> serviceIds = new ArrayList<>();
 
     public Long getAtmId() {
         return atmId;
@@ -140,5 +144,13 @@ public class AtmFormDto {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public List<Long> getServiceIds() {
+        return serviceIds;
+    }
+
+    public void setServiceIds(List<Long> serviceIds) {
+        this.serviceIds = serviceIds != null ? serviceIds : new ArrayList<>();
     }
 }

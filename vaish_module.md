@@ -109,3 +109,80 @@ Create files in **bottom-up order** (Enums → Entity → Repository → DTO/Exc
    - Register: `http://localhost:8081/register`
    - Login: `http://localhost:8081/login`
    - Role check (as customer): `http://localhost:8081/admin/dashboard`
+
+
+---
+
+# CashRadar — Vaish Module Extension (Modules 4 & 5)
+
+**Added On:** 2026-12-16  
+**Scope:** Completed **Module 4 (ATM Service Management)** and **Module 5 (Cash Availability Management)** while preserving all existing Module 1, 2, 3, 6, and 8 files and tests.
+
+---
+
+## 6. Modules 4 & 5 Folder Structure
+
+```text
+CashRadar/
+├── src/main/java/com/smartatm/
+│   ├── repository/
+│   │   ├── AtmServiceTypeRepository.java        (Updated — M4)
+│   │   ├── CashDenominationRepository.java      (New — M5)
+│   │   └── CashUpdateRepository.java            (Updated — M5)
+│   ├── dto/
+│   │   ├── AtmFormDto.java                      (Updated — M4)
+│   │   └── CashUpdateFormDto.java               (New — M5)
+│   ├── service/
+│   │   ├── AtmServiceTypeService.java           (New — M4)
+│   │   └── CashAvailabilityService.java         (New — M5)
+│   └── controller/
+│       ├── AdminAtmController.java              (Updated — M4)
+│       └── CashController.java                  (New — M5)
+├── src/main/webapp/WEB-INF/views/
+│   ├── atm/
+│   │   ├── admin-atm-list.jsp                   (Updated — M5 links)
+│   │   └── atm-add-edit.jsp                     (Updated — M4 services)
+│   └── cash/
+│       ├── cash-update-form.jsp                 (New — M5)
+│       └── cash-update-history.jsp              (New — M5)
+└── src/test/java/com/smartatm/
+    ├── service/
+    │   ├── AtmServiceTypeServiceTest.java       (New — M4)
+    │   └── CashAvailabilityServiceTest.java     (New — M5)
+    └── controller/
+        └── CashControllerTest.java              (New — M5)
+```
+
+---
+
+## 7. Module 4 & Module 5 Files Added / Updated
+
+| Module | Order | Status | File & Package Location | Purpose & Integration |
+|:---:|:---:|:---:|---|---|
+| **M4** | **1** | [x] | `src/main/java/com/smartatm/repository/AtmServiceTypeRepository.java` *(Updated)* | Added `existsByServiceNameIgnoreCase(String)` for duplicate service checks. |
+| **M4** | **2** | [x] | `src/main/java/com/smartatm/dto/AtmFormDto.java` *(Updated)* | Added `serviceIds` (`List<Long>`) so ATM create/edit forms bind selected services. |
+| **M4** | **3** | [x] | `src/main/java/com/smartatm/service/AtmServiceTypeService.java` *(New)* | Manages master services (`getAllServices`, `createService`) and `@Transactional` many-to-many ATM service mapping (`assignServicesToAtm`, `getAssignedServiceIds`) with `AuditService` logging. |
+| **M4** | **4** | [x] | `src/main/java/com/smartatm/controller/AdminAtmController.java` *(Updated)* | Optionally wires `AtmServiceTypeService` (`@Autowired(required = false)`) to populate `allServices` and save mapped services on create/edit without breaking existing `AdminAtmControllerTest`. |
+| **M4** | **5** | [x] | `src/main/webapp/WEB-INF/views/atm/atm-add-edit.jsp` *(Updated)* | Added **Supported ATM Services** checkbox group inside the ATM add/edit form. |
+| **M4** | **6** | [x] | `src/test/java/com/smartatm/service/AtmServiceTypeServiceTest.java` *(New)* | JUnit 5 + Mockito tests for service creation, duplicate rejection, and ATM mapping. |
+| **M5** | **7** | [x] | `src/main/java/com/smartatm/repository/CashDenominationRepository.java` *(New)* | Fetches active configurable denominations (`findByActiveTrueOrderByDenominationValueAsc`). |
+| **M5** | **8** | [x] | `src/main/java/com/smartatm/repository/CashUpdateRepository.java` *(Updated)* | Added `findByAtmAtmIdOrderByUpdateTimeDescCashUpdateIdDesc` with `@EntityGraph` for immutable cash history display. |
+| **M5** | **9** | [x] | `src/main/java/com/smartatm/dto/CashUpdateFormDto.java` *(New)* | Form DTO with `DenominationEntryDto` (`@NotNull`, `@Min(0)`) and optional `remarks`. |
+| **M5** | **10** | [x] | `src/main/java/com/smartatm/service/CashAvailabilityService.java` *(New)* | Validates non-negative whole-number note counts, calculates denomination subtotals & total estimated cash server-side, saves new immutable `CashUpdate` + `CashUpdateDetail` records, and logs `UPDATE_CASH` via `AuditService`. |
+| **M5** | **11** | [x] | `src/main/java/com/smartatm/controller/CashController.java` *(New)* | Protected `/admin/cash/**` controller (`GET/POST /admin/cash/update/{atmId}`, `GET /admin/cash/history/{atmId}`). |
+| **M5** | **12** | [x] | `src/main/webapp/WEB-INF/views/cash/cash-update-form.jsp` *(New)* | Denomination-wise cash estimate entry form with live subtotal/total preview and server-side validation errors. |
+| **M5** | **13** | [x] | `src/main/webapp/WEB-INF/views/cash/cash-update-history.jsp` *(New)* | Shows latest estimated cash, freshness badge, timestamp (or *Not Available / No Update Recorded*), and full chronological update history. |
+| **M5** | **14** | [x] | `src/main/webapp/WEB-INF/views/atm/admin-atm-list.jsp` *(Updated)* | Added **Update Cash** and **Cash History** action buttons per ATM row. |
+| **M5** | **15** | [x] | `src/test/java/com/smartatm/service/CashAvailabilityServiceTest.java` *(New)* | Unit tests for ₹100/₹200/₹500 total calculation, zero counts, negative count rejection, and empty history freshness. |
+| **M5** | **16** | [x] | `src/test/java/com/smartatm/controller/CashControllerTest.java` *(New)* | `@WebMvcTest` + Spring Security tests for `/admin/cash/**` auth, RBAC (`CUSTOMER` blocked, `OPS_ADMIN` allowed), validation, and CSRF. |
+
+---
+
+## 8. Modules 4 & 5 Progress & How to Run
+
+### Remaining Verification in STS
+- [ ] Run `AtmServiceTypeServiceTest`, `CashAvailabilityServiceTest`, and `CashControllerTest` (and re-run `AdminAtmControllerTest` and `AtmServiceTest` to confirm zero regressions).
+- [ ] Start `SmartAtmApplication` (`port 8081`), sign in as `ROLE_OPS_ADMIN`:
+  - [ ] Open `http://localhost:8081/admin/atms` → **Edit** an ATM → toggle **Supported ATM Services** → save and verify services update on `http://localhost:8081/atms/{id}`.
+  - [ ] Click **Update Cash** → enter note counts (e.g., ₹100×100, ₹200×50, ₹500×40) → submit → verify **₹40,000** is saved and shown on **Cash History** and public ATM details.
+  - [ ] Submit a second cash update and confirm the previous record remains intact in **Cash History**.

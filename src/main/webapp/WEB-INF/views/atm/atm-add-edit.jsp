@@ -110,6 +110,20 @@
                     <form:input path="contactDetails" id="contactDetails" cssClass="form-control" placeholder="e.g. +91-22-26701234"/>
                     <form:errors path="contactDetails" cssClass="field-error"/>
                 </div>
+
+                <c:if test="${not empty allServices}">
+                    <div class="form-group form-group-full">
+                        <label>Supported ATM Services</label>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; padding: 0.65rem 0.85rem; border: 1px solid var(--border-color); border-radius: 6px; background: #f9fafb;">
+                            <c:forEach var="svc" items="${allServices}">
+                                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 500; margin: 0; cursor: pointer;">
+                                    <form:checkbox path="serviceIds" value="${svc.serviceId}"/>
+                                    <span><c:out value="${svc.serviceName}"/></span>
+                                </label>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </c:if>
             </div>
 
             <div class="form-actions">

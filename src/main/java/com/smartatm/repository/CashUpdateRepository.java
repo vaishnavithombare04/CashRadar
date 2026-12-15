@@ -20,6 +20,9 @@ public interface CashUpdateRepository extends JpaRepository<CashUpdate, Long> {
     @EntityGraph(attributePaths = {"details", "details.denomination"})
     Optional<CashUpdate> findTopByAtmAtmIdOrderByUpdateTimeDescCashUpdateIdDesc(Long atmId);
 
+    @EntityGraph(attributePaths = {"updatedBy", "details", "details.denomination"})
+    List<CashUpdate> findByAtmAtmIdOrderByUpdateTimeDescCashUpdateIdDesc(Long atmId);
+
     @Query("SELECT c FROM CashUpdate c JOIN FETCH c.atm WHERE c.atm.atmId IN :atmIds "
          + "ORDER BY c.updateTime DESC, c.cashUpdateId DESC")
     List<CashUpdate> findByAtmIdsOrderByUpdateTimeDesc(@Param("atmIds") Collection<Long> atmIds);

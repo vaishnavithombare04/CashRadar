@@ -6,7 +6,9 @@ import com.smartatm.enums.OperationalStatus;
 import com.smartatm.exception.AtmNotFoundException;
 import com.smartatm.exception.DuplicateAtmCodeException;
 import com.smartatm.service.AtmService;
+import com.smartatm.service.AtmServiceTypeService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -27,9 +29,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AdminAtmController {
 
     private final AtmService atmService;
+    private AtmServiceTypeService atmServiceTypeService;
 
     public AdminAtmController(AtmService atmService) {
         this.atmService = atmService;
+    }
+
+    @Autowired(required = false)
+    public void setAtmServiceTypeService(AtmServiceTypeService atmServiceTypeService) {
+        this.atmServiceTypeService = atmServiceTypeService;
     }
 
     @GetMapping
@@ -60,6 +68,9 @@ public class AdminAtmController {
 
         try {
             Atm created = atmService.createAtm(atmForm);
+            if (atmServiceTypeService != null) {
+                atmServiceTypeService.assignServicesToAtm(created.getAtmId(), atmForm.getServiceIds());
+            }
             redirectAttributes.addFlashAttribute(
                     "successMessage",
                     "ATM '" + created.getAtmCode() + "' was added to the directory."
@@ -78,7 +89,11 @@ public class AdminAtmController {
             Model model,
             RedirectAttributes redirectAttributes) {
         try {
-            model.addAttribute("atmForm", atmService.getAtmFormById(id));
+            AtmFormDto atmForm = atmService.getAtmFormById(id);
+            if (atmServiceTypeService != null) {
+                atmForm.setServiceIds(atmServiceTypeService.getAssignedServiceIds(id));
+            }
+            model.addAttribute("atmForm", atmForm);
             populateFormModel(model, true);
             return "atm/atm-add-edit";
         } catch (AtmNotFoundException ex) {
@@ -104,6 +119,9 @@ public class AdminAtmController {
 
         try {
             Atm updated = atmService.updateAtm(id, atmForm);
+            if (atmServiceTypeService != null) {
+                atmServiceTypeService.assignServicesToAtm(updated.getAtmId(), atmForm.getServiceIds());
+            }
             redirectAttributes.addFlashAttribute(
                     "successMessage",
                     "ATM '" + updated.getAtmCode() + "' was updated successfully."
@@ -157,5 +175,8 @@ public class AdminAtmController {
     private void populateFormModel(Model model, boolean isEdit) {
         model.addAttribute("isEdit", isEdit);
         model.addAttribute("statuses", OperationalStatus.values());
+        if (atmServiceTypeService != null) {
+            model.addAttribute("allServices", atmServiceTypeService.getAllServices());
+        }
     }
 }
