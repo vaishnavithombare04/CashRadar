@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.smartatm.dto.AtmFormDto;
@@ -23,7 +26,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Unit tests for AtmService CRUD, duplicate atmCode validation, and soft deactivation.
+ * Unit tests for AtmService CRUD, duplicate atmCode validation, soft deactivation,
+ * and transactional AuditService integration.
  */
 @ExtendWith(MockitoExtension.class)
 class AtmServiceTest {
@@ -31,19 +35,26 @@ class AtmServiceTest {
     @Mock
     private AtmRepository atmRepository;
 
+    @Mock
+    private AuditService auditService;
+
     private AtmService atmService;
 
     @BeforeEach
     void setUp() {
-        atmService = new AtmService(atmRepository);
+        atmService = new AtmService(atmRepository, auditService);
     }
 
     @Test
-    void createAtm_validDto_normalizesCodeAndSavesActiveAtm() {
+    void createAtm_validDto_normalizesCodeSavesAndLogsAudit() {
         AtmFormDto dto = buildValidDto("  atm-mum-001 ");
 
         when(atmRepository.existsByAtmCode("ATM-MUM-001")).thenReturn(false);
-        when(atmRepository.save(any(Atm.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(atmRepository.save(any(Atm.class))).thenAnswer(invocation -> {
+            Atm arg = invocation.getArgument(0);
+            arg.setAtmId(101L);
+            return arg;
+        });
 
         Atm saved = atmService.createAtm(dto);
 
@@ -53,20 +64,27 @@ class AtmServiceTest {
         assertEquals(OperationalStatus.ACTIVE, saved.getOperationalStatus());
         assertTrue(saved.isActive());
         verify(atmRepository).save(any(Atm.class));
+        verify(auditService).logAction(
+                eq(AuditService.ACTION_CREATE_ATM),
+                eq(AuditService.ENTITY_ATM),
+                eq(101L),
+                contains("ATM-MUM-001")
+        );
     }
 
     @Test
-    void createAtm_duplicateAtmCode_throwsDuplicateAtmCodeException() {
+    void createAtm_duplicateAtmCode_throwsAndDoesNotLogAudit() {
         AtmFormDto dto = buildValidDto("ATM-MUM-001");
 
         when(atmRepository.existsByAtmCode("ATM-MUM-001")).thenReturn(true);
 
         assertThrows(DuplicateAtmCodeException.class, () -> atmService.createAtm(dto));
         verify(atmRepository, never()).save(any(Atm.class));
+        verifyNoInteractions(auditService);
     }
 
     @Test
-    void updateAtm_validDto_updatesFieldsAndOperationalStatus() {
+    void updateAtm_validDtoWithStatusChange_updatesAndLogsUpdateAndStatusChange() {
         Atm existing = buildExistingAtm(10L, "ATM-MUM-001", true);
         AtmFormDto updateDto = buildValidDto("atm-mum-002");
         updateDto.setBranchName("Bandra West");
@@ -82,10 +100,22 @@ class AtmServiceTest {
         assertEquals("Bandra West", updated.getBranchName());
         assertEquals(OperationalStatus.OUT_OF_SERVICE, updated.getOperationalStatus());
         verify(atmRepository).save(existing);
+        verify(auditService).logAction(
+                eq(AuditService.ACTION_UPDATE_ATM),
+                eq(AuditService.ENTITY_ATM),
+                eq(10L),
+                contains("ATM-MUM-001 -> ATM-MUM-002")
+        );
+        verify(auditService).logAction(
+                eq(AuditService.ACTION_ATM_STATUS_CHANGE),
+                eq(AuditService.ENTITY_ATM),
+                eq(10L),
+                contains("ACTIVE to OUT_OF_SERVICE")
+        );
     }
 
     @Test
-    void updateAtm_duplicateCodeOnOtherAtm_throwsDuplicateAtmCodeException() {
+    void updateAtm_duplicateCodeOnOtherAtm_throwsAndDoesNotLogAudit() {
         Atm existing = buildExistingAtm(10L, "ATM-MUM-001", true);
         AtmFormDto updateDto = buildValidDto("ATM-MUM-999");
 
@@ -94,10 +124,29 @@ class AtmServiceTest {
 
         assertThrows(DuplicateAtmCodeException.class, () -> atmService.updateAtm(10L, updateDto));
         verify(atmRepository, never()).save(any(Atm.class));
+        verifyNoInteractions(auditService);
     }
 
     @Test
-    void deactivateAtm_marksInactiveWithoutDeletingRecord() {
+    void updateOperationalStatus_recordsOldAndNewStatusInAuditLog() {
+        Atm existing = buildExistingAtm(12L, "ATM-PUN-012", true);
+
+        when(atmRepository.findById(12L)).thenReturn(Optional.of(existing));
+        when(atmRepository.save(any(Atm.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Atm updated = atmService.updateOperationalStatus(12L, OperationalStatus.TEMPORARILY_CLOSED);
+
+        assertEquals(OperationalStatus.TEMPORARILY_CLOSED, updated.getOperationalStatus());
+        verify(auditService).logAction(
+                eq(AuditService.ACTION_ATM_STATUS_CHANGE),
+                eq(AuditService.ENTITY_ATM),
+                eq(12L),
+                contains("ACTIVE to TEMPORARILY_CLOSED")
+        );
+    }
+
+    @Test
+    void deactivateAtm_marksInactivePreservesHistoryAndLogsAudit() {
         Atm existing = buildExistingAtm(5L, "ATM-DEL-001", true);
 
         when(atmRepository.findById(5L)).thenReturn(Optional.of(existing));
@@ -109,10 +158,16 @@ class AtmServiceTest {
         verify(atmRepository).save(existing);
         verify(atmRepository, never()).delete(any(Atm.class));
         verify(atmRepository, never()).deleteById(any());
+        verify(auditService).logAction(
+                eq(AuditService.ACTION_DEACTIVATE_ATM),
+                eq(AuditService.ENTITY_ATM),
+                eq(5L),
+                contains("preserved")
+        );
     }
 
     @Test
-    void toggleActive_inactiveAtm_reactivatesRecord() {
+    void toggleActive_inactiveAtm_reactivatesRecordAndLogsAudit() {
         Atm existing = buildExistingAtm(5L, "ATM-DEL-001", false);
 
         when(atmRepository.findById(5L)).thenReturn(Optional.of(existing));
@@ -122,6 +177,12 @@ class AtmServiceTest {
 
         assertTrue(toggled.isActive());
         verify(atmRepository).save(existing);
+        verify(auditService).logAction(
+                eq(AuditService.ACTION_ACTIVATE_ATM),
+                eq(AuditService.ENTITY_ATM),
+                eq(5L),
+                contains("Activated ATM ATM-DEL-001")
+        );
     }
 
     @Test

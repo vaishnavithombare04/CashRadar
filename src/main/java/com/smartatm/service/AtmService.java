@@ -22,9 +22,11 @@ public class AtmService {
     private static final Logger log = LoggerFactory.getLogger(AtmService.class);
 
     private final AtmRepository atmRepository;
+    private final AuditService auditService;
 
-    public AtmService(AtmRepository atmRepository) {
+    public AtmService(AtmRepository atmRepository, AuditService auditService) {
         this.atmRepository = atmRepository;
+        this.auditService = auditService;
     }
 
     /**
@@ -42,7 +44,17 @@ public class AtmService {
         atm.setActive(true);
 
         Atm saved = atmRepository.save(atm);
-        // TODO (Module 8): Record CREATE_ATM in audit_logs via AuditService
+        auditService.logAction(
+                AuditService.ACTION_CREATE_ATM,
+                AuditService.ENTITY_ATM,
+                saved.getAtmId(),
+                "Created ATM " + saved.getAtmCode()
+                        + " [branch=" + saved.getBranchName()
+                        + ", city=" + saved.getCity()
+                        + ", pinCode=" + saved.getPinCode()
+                        + ", status=" + saved.getOperationalStatus()
+                        + ", active=" + saved.isActive() + "]"
+        );
         log.info("Created ATM id={} code={} status={}", saved.getAtmId(), saved.getAtmCode(), saved.getOperationalStatus());
         return saved;
     }
@@ -82,15 +94,36 @@ public class AtmService {
             throw new DuplicateAtmCodeException("ATM code '" + normalizedCode + "' already exists.");
         }
 
+        String previousCode = existingAtm.getAtmCode();
+        String previousBranch = existingAtm.getBranchName();
+        String previousCity = existingAtm.getCity();
+        String previousPinCode = existingAtm.getPinCode();
         OperationalStatus previousStatus = existingAtm.getOperationalStatus();
         applyFormToEntity(formDto, normalizedCode, existingAtm);
 
         Atm saved = atmRepository.save(existingAtm);
+        String updateDetails = "Updated ATM " + saved.getAtmCode()
+                + " [code: " + previousCode + " -> " + saved.getAtmCode()
+                + ", branch: " + previousBranch + " -> " + saved.getBranchName()
+                + ", city: " + previousCity + " -> " + saved.getCity()
+                + ", pinCode: " + previousPinCode + " -> " + saved.getPinCode() + "]";
+        auditService.logAction(
+                AuditService.ACTION_UPDATE_ATM,
+                AuditService.ENTITY_ATM,
+                saved.getAtmId(),
+                updateDetails
+        );
+
         if (previousStatus != saved.getOperationalStatus()) {
-            // TODO (Module 8): Record ATM_STATUS_CHANGE (previousStatus -> newStatus) in audit_logs
+            auditService.logAction(
+                    AuditService.ACTION_ATM_STATUS_CHANGE,
+                    AuditService.ENTITY_ATM,
+                    saved.getAtmId(),
+                    "ATM " + saved.getAtmCode() + " operational status changed from "
+                            + previousStatus + " to " + saved.getOperationalStatus()
+            );
             log.info("Updated ATM id={} status {} -> {}", saved.getAtmId(), previousStatus, saved.getOperationalStatus());
         } else {
-            // TODO (Module 8): Record UPDATE_ATM in audit_logs via AuditService
             log.info("Updated ATM id={} code={}", saved.getAtmId(), saved.getAtmCode());
         }
         return saved;
@@ -117,7 +150,13 @@ public class AtmService {
         existingAtm.setOperationalStatus(newStatus);
 
         Atm saved = atmRepository.save(existingAtm);
-        // TODO (Module 8): Record ATM_STATUS_CHANGE (previousStatus -> newStatus) in audit_logs
+        auditService.logAction(
+                AuditService.ACTION_ATM_STATUS_CHANGE,
+                AuditService.ENTITY_ATM,
+                saved.getAtmId(),
+                "ATM " + saved.getAtmCode() + " operational status changed from "
+                        + previousStatus + " to " + saved.getOperationalStatus()
+        );
         log.info("Changed ATM id={} operationalStatus {} -> {}", saved.getAtmId(), previousStatus, newStatus);
         return saved;
     }
@@ -132,7 +171,15 @@ public class AtmService {
         existingAtm.setActive(nextActive);
 
         Atm saved = atmRepository.save(existingAtm);
-        // TODO (Module 8): Record ACTIVATE_ATM / DEACTIVATE_ATM in audit_logs via AuditService
+        String action = nextActive ? AuditService.ACTION_ACTIVATE_ATM : AuditService.ACTION_DEACTIVATE_ATM;
+        String verb = nextActive ? "Activated" : "Deactivated";
+        auditService.logAction(
+                action,
+                AuditService.ENTITY_ATM,
+                saved.getAtmId(),
+                verb + " ATM " + saved.getAtmCode() + " [active: " + (!nextActive) + " -> " + nextActive
+                        + "; historical cash updates, issues, and audit logs preserved]"
+        );
         log.info("Toggled ATM id={} active={}", saved.getAtmId(), nextActive);
         return saved;
     }
@@ -146,7 +193,13 @@ public class AtmService {
         existingAtm.setActive(false);
 
         Atm saved = atmRepository.save(existingAtm);
-        // TODO (Module 8): Record DEACTIVATE_ATM in audit_logs via AuditService
+        auditService.logAction(
+                AuditService.ACTION_DEACTIVATE_ATM,
+                AuditService.ENTITY_ATM,
+                saved.getAtmId(),
+                "Deactivated ATM " + saved.getAtmCode()
+                        + " [active: true -> false; historical cash updates, issues, and audit logs preserved]"
+        );
         log.info("Deactivated ATM id={} code={}", saved.getAtmId(), saved.getAtmCode());
         return saved;
     }
@@ -160,7 +213,12 @@ public class AtmService {
         existingAtm.setActive(true);
 
         Atm saved = atmRepository.save(existingAtm);
-        // TODO (Module 8): Record ACTIVATE_ATM in audit_logs via AuditService
+        auditService.logAction(
+                AuditService.ACTION_ACTIVATE_ATM,
+                AuditService.ENTITY_ATM,
+                saved.getAtmId(),
+                "Activated ATM " + saved.getAtmCode() + " [active: false -> true]"
+        );
         log.info("Activated ATM id={} code={}", saved.getAtmId(), saved.getAtmCode());
         return saved;
     }
