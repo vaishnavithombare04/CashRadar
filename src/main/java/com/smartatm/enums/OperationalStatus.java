@@ -1,7 +1,7 @@
 package com.smartatm.enums;
 
 /**
- * Represents the operational state of an ATM location.
+ * Defines operational availability states of an ATM.
  */
 public enum OperationalStatus {
     ACTIVE("Active"),

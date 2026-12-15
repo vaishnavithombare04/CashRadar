@@ -14,16 +14,23 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /**
- * Spring Data JPA repository for {@link Atm} entities, including dynamic customer search queries.
+ * Spring Data JPA repository for {@link Atm} entities, including Module 2 ATM Master lookups
+ * and Module 3 dynamic customer search queries.
  */
 @Repository
 public interface AtmRepository extends JpaRepository<Atm, Long> {
+
+    Optional<Atm> findByAtmCode(String atmCode);
 
     boolean existsByAtmCode(String atmCode);
 
     boolean existsByAtmCodeAndAtmIdNot(String atmCode, Long atmId);
 
-    Optional<Atm> findByAtmCode(String atmCode);
+    List<Atm> findByActiveTrue();
+
+    List<Atm> findByOperationalStatus(OperationalStatus status);
+
+    List<Atm> findAllByOrderByCreatedAtDesc();
 
     @EntityGraph(attributePaths = "supportedServices")
     Optional<Atm> findByAtmIdAndActiveTrue(Long atmId);

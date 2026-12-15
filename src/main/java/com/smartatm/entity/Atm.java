@@ -20,8 +20,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Represents a physical ATM location and its supported banking services.
- * Maps to the 'atms' table.
+ * Represents a physical ATM master record in the central directory.
+ * Maps to the 'atms' table. Deactivated ATMs are retained (active = false) to preserve history.
  */
 @Entity
 @Table(
@@ -41,7 +41,7 @@ public class Atm {
     @Column(name = "atm_id")
     private Long atmId;
 
-    @Column(name = "atm_code", nullable = false, unique = true, length = 50)
+    @Column(name = "atm_code", unique = true, nullable = false, length = 50)
     private String atmCode;
 
     @Column(name = "branch_name", nullable = false, length = 150)
