@@ -78,4 +78,10 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             @Param("startDateTime") LocalDateTime startDateTime,
             @Param("endDateTime") LocalDateTime endDateTime,
             Pageable pageable);
+
+    @Query("SELECT a.entityType, a.action, COUNT(a), MAX(a.createdAt) "
+         + "FROM AuditLog a "
+         + "GROUP BY a.entityType, a.action "
+         + "ORDER BY COUNT(a) DESC, a.entityType ASC, a.action ASC")
+    List<Object[]> summarizeAuditActivities();
 }
