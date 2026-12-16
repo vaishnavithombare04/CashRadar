@@ -215,6 +215,22 @@
                             </p>
                         </c:otherwise>
                     </c:choose>
+
+                    <div style="margin-top: 1.25rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <sec:authorize access="hasRole('CUSTOMER')">
+                            <a href="${pageContext.request.contextPath}/issues/report?atmId=${atm.atmId}" class="btn-primary">
+                                Report an Issue for This ATM
+                            </a>
+                        </sec:authorize>
+                        <sec:authorize access="hasAnyRole('OPS_ADMIN', 'SYS_ADMIN')">
+                            <a href="${pageContext.request.contextPath}/admin/cash/update/${atm.atmId}" class="btn-primary">
+                                Update Cash Estimate
+                            </a>
+                            <a href="${pageContext.request.contextPath}/admin/cash/history/${atm.atmId}" class="btn-secondary">
+                                Cash History
+                            </a>
+                        </sec:authorize>
+                    </div>
                 </div>
             </section>
         </c:otherwise>

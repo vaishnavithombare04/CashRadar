@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.smartatm.entity.Atm;
 import com.smartatm.service.AtmService;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,6 +46,11 @@ public class AtmController {
 	        @RequestBody Atm updatedAtm) {
 
 	    return atmService.updateAtm(id, updatedAtm);
+	}
+
+	@DeleteMapping("/{id}")
+	public ResponseEntity<Atm> deactivateAtm(@PathVariable Long id) {
+	    return ResponseEntity.ok(atmService.deactivateAtm(id));
 	}
 
 }

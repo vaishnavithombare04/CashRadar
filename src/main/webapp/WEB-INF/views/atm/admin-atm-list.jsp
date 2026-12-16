@@ -13,8 +13,11 @@
 <header class="topbar">
     <a class="topbar-brand" href="${pageContext.request.contextPath}/">CashRadar Admin</a>
     <nav class="topbar-nav">
-        <a href="${pageContext.request.contextPath}/">Home</a>
+        <a href="${pageContext.request.contextPath}/">Find ATMs</a>
+        <a href="${pageContext.request.contextPath}/admin/dashboard">Dashboard</a>
         <a href="${pageContext.request.contextPath}/admin/atms">ATM Directory</a>
+        <a href="${pageContext.request.contextPath}/admin/issues">Issues</a>
+        <a href="${pageContext.request.contextPath}/admin/reports/atms">Reports</a>
         <sec:authorize access="isAuthenticated()">
             <form method="post" action="${pageContext.request.contextPath}/logout" style="display:inline;">
                 <sec:csrfInput/>
