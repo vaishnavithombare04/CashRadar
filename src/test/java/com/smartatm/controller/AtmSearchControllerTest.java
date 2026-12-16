@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -27,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -46,7 +48,15 @@ class AtmSearchControllerTest {
     private CustomUserDetailsService customUserDetailsService;
 
     @Test
-    void searchHome_isPubliclyAccessibleAndRendersSearchPage() throws Exception {
+    void searchHome_unauthenticated_redirectsToLogin() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void searchHome_authenticated_rendersSearchPage() throws Exception {
         when(atmSearchService.getAllAvailableServices()).thenReturn(Collections.emptyList());
         when(atmSearchService.getRecentlyUpdatedActiveAtms(anyInt())).thenReturn(Collections.emptyList());
 
@@ -57,6 +67,7 @@ class AtmSearchControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void searchAtms_validPinCode_returnsResultsView() throws Exception {
         AtmSearchResultDto result = new AtmSearchResultDto();
         result.setAtmId(1L);
@@ -78,6 +89,7 @@ class AtmSearchControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void searchAtms_unknownArea_returnsEmptyResultsPage() throws Exception {
         when(atmSearchService.getAllAvailableServices()).thenReturn(Collections.emptyList());
         when(atmSearchService.searchAtms(any())).thenReturn(Page.empty(PageRequest.of(0, 6)));
@@ -89,6 +101,7 @@ class AtmSearchControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void searchAtms_invalidPinCode_returnsSearchViewWithValidationError() throws Exception {
         when(atmSearchService.getAllAvailableServices()).thenReturn(Collections.emptyList());
         when(atmSearchService.getRecentlyUpdatedActiveAtms(anyInt())).thenReturn(Collections.emptyList());
@@ -100,6 +113,7 @@ class AtmSearchControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void atmDetails_activeAtm_returnsDetailsView() throws Exception {
         AtmDetailsDto details = new AtmDetailsDto();
         details.setAtmId(1L);
@@ -117,6 +131,7 @@ class AtmSearchControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
     void atmDetails_missingOrInactiveAtm_returns404WithErrorMessage() throws Exception {
         when(atmSearchService.getActiveAtmDetails(999L))
                 .thenThrow(new AtmNotFoundException("ATM not found or currently unavailable."));
