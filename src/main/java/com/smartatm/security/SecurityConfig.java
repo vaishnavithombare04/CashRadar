@@ -87,6 +87,8 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/login",
                     "/register",
+                    "/about",
+                    "/contact",
                     "/access-denied",
                     "/css/**",
                     "/js/**",

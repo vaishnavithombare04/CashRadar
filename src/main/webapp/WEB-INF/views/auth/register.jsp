@@ -14,6 +14,8 @@
     <a href="${pageContext.request.contextPath}/">CashRadar</a>
     <nav class="nav-links">
         <a href="${pageContext.request.contextPath}/">Home</a>
+        <a href="${pageContext.request.contextPath}/about">About</a>
+        <a href="${pageContext.request.contextPath}/contact">Contact</a>
         <a href="${pageContext.request.contextPath}/login">Sign In</a>
     </nav>
 </header>

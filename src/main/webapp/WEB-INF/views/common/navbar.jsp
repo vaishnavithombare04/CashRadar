@@ -2,6 +2,8 @@
 <%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
 <nav class="topbar-nav" aria-label="Main Navigation">
     <a href="${pageContext.request.contextPath}/">Find ATMs</a>
+    <a href="${pageContext.request.contextPath}/about">About</a>
+    <a href="${pageContext.request.contextPath}/contact">Contact</a>
     <sec:authorize access="hasRole('CUSTOMER')">
         <a href="${pageContext.request.contextPath}/issues/my">My Complaints</a>
     </sec:authorize>
