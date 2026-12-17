@@ -19,6 +19,8 @@
     </div>
     <nav class="nav-links">
         <a href="${pageContext.request.contextPath}/" class="active-link">Find ATMs</a>
+        <a href="${pageContext.request.contextPath}/about">About</a>
+        <a href="${pageContext.request.contextPath}/contact">Contact</a>
         <sec:authorize access="hasRole('CUSTOMER')">
             <a href="${pageContext.request.contextPath}/issues/my">My Complaints</a>
         </sec:authorize>

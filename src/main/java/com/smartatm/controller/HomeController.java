@@ -16,5 +16,15 @@ public class HomeController {
         model.addAttribute("appTitle", "CashRadar — Smart ATM Cash Availability & Locator System");
         return "welcome";
     }
+
+    @GetMapping("/about")
+    public String aboutPage() {
+        return "common/about";
+    }
+
+    @GetMapping("/contact")
+    public String contactPage() {
+        return "common/contact";
+    }
 }
 
