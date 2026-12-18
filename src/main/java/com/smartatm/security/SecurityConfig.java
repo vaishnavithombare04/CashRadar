@@ -64,60 +64,12 @@ public class SecurityConfig {
 		http.securityMatcher("/api/**").csrf(csrf -> csrf.disable())
 				.sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-<<<<<<< HEAD
-    /**
-     * Session-based Spring MVC / JSP security chain.
-     * Main application pages (/, /atms/**, /issues/**, /admin/**, /sysadmin/**) require login.
-     */
-    @Bean
-    @Order(2)
-    public SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
-        http
-            .authorizeHttpRequests(auth -> auth
-                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-                .requestMatchers(
-                    "/login",
-                    "/register",
-                    "/about",
-                    "/contact",
-                    "/access-denied",
-                    "/css/**",
-                    "/js/**",
-                    "/images/**"
-                ).permitAll()
-                .requestMatchers("/issues/**").hasRole("CUSTOMER")
-                .requestMatchers("/admin/**").hasAnyRole("OPS_ADMIN", "SYS_ADMIN")
-                .requestMatchers("/sysadmin/**").hasRole("SYS_ADMIN")
-                .anyRequest().authenticated()
-            )
-            .formLogin(form -> form
-                .loginPage("/login")
-                .loginProcessingUrl("/login")
-                .usernameParameter("email")
-                .passwordParameter("password")
-                .defaultSuccessUrl("/", false)
-                .failureUrl("/login?error=true")
-                .permitAll()
-            )
-            .logout(logout -> logout
-                .logoutUrl("/logout")
-                .logoutSuccessUrl("/login?logout=true")
-                .invalidateHttpSession(true)
-                .deleteCookies("JSESSIONID")
-                .permitAll()
-            )
-            .exceptionHandling(ex -> ex
-                .accessDeniedPage("/access-denied")
-            );
-=======
 				.authorizeHttpRequests(auth -> auth.requestMatchers("/api/auth/**").permitAll()
->>>>>>> origin/feature/-ATM-Master-Management
 
 						.requestMatchers(HttpMethod.GET, "/api/atms", "/api/atms/**").authenticated()
 
 						.requestMatchers(HttpMethod.POST, "/api/atms/**").hasAnyRole("OPS_ADMIN", "SYS_ADMIN")
 
-						.requestMatchers(HttpMethod.PUT, "/api/atms/**").hasAnyRole("OPS_ADMIN", "SYS_ADMIN")
 
 						.requestMatchers(HttpMethod.PATCH, "/api/atms/**").hasAnyRole("OPS_ADMIN", "SYS_ADMIN")
 
