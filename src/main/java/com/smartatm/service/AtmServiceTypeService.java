@@ -20,89 +20,85 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AtmServiceTypeService {
 
-    public static final String ACTION_CREATE_SERVICE = "CREATE_ATM_SERVICE";
-    public static final String ACTION_MAP_SERVICES = "MAP_ATM_SERVICES";
+	public static final String ACTION_CREATE_SERVICE = "CREATE_ATM_SERVICE";
+	public static final String ACTION_MAP_SERVICES = "MAP_ATM_SERVICES";
 
-    private final AtmServiceTypeRepository serviceTypeRepository;
-    private final AtmRepository atmRepository;
-    private final AuditService auditService;
+	private final AtmServiceTypeRepository serviceTypeRepository;
+	private final AtmRepository atmRepository;
+	private final AuditService auditService;
 
-    public AtmServiceTypeService(
-            AtmServiceTypeRepository serviceTypeRepository,
-            AtmRepository atmRepository,
-            AuditService auditService) {
-        this.serviceTypeRepository = serviceTypeRepository;
-        this.atmRepository = atmRepository;
-        this.auditService = auditService;
-    }
+	public AtmServiceTypeService(AtmServiceTypeRepository serviceTypeRepository, AtmRepository atmRepository,
+			AuditService auditService) {
+		this.serviceTypeRepository = serviceTypeRepository;
+		this.atmRepository = atmRepository;
+		this.auditService = auditService;
+	}
 
-    @Transactional(readOnly = true)
-    public List<AtmServiceType> getAllServices() {
-        return serviceTypeRepository.findAllByOrderByServiceNameAsc();
-    }
+	@Transactional(readOnly = true)
+	public List<AtmServiceType> getAllServices() {
+		return serviceTypeRepository.findAllByOrderByServiceNameAsc();
+	}
 
-    @Transactional
-    public AtmServiceType createService(String serviceName) {
-        if (serviceName == null || serviceName.trim().isEmpty()) {
-            throw new IllegalArgumentException("Service name is required.");
-        }
-        String trimmed = serviceName.trim();
-        if (serviceTypeRepository.existsByServiceNameIgnoreCase(trimmed)) {
-            throw new IllegalArgumentException("ATM service '" + trimmed + "' already exists.");
-        }
+	@Transactional
+	public AtmServiceType createService(String serviceName) {
+		if (serviceName == null || serviceName.trim().isEmpty()) {
+			throw new IllegalArgumentException("Service name is required.");
+		}
+		String trimmed = serviceName.trim();
+		if (serviceTypeRepository.existsByServiceNameIgnoreCase(trimmed)) {
+			throw new IllegalArgumentException("ATM service '" + trimmed + "' already exists.");
+		}
 
-        AtmServiceType serviceType = new AtmServiceType(trimmed);
-        AtmServiceType saved = serviceTypeRepository.save(serviceType);
-        auditService.logAction(
-                ACTION_CREATE_SERVICE,
-                "ATM_SERVICE",
-                saved.getServiceId(),
-                "Created ATM service '" + saved.getServiceName() + "'"
-        );
-        return saved;
-    }
+		AtmServiceType serviceType = new AtmServiceType(trimmed);
+		AtmServiceType saved = serviceTypeRepository.save(serviceType);
+		auditService.logAction(ACTION_CREATE_SERVICE, "ATM_SERVICE", saved.getServiceId(),
+				"Created ATM service '" + saved.getServiceName() + "'");
+		return saved;
+	}
 
-    /**
-     * Replaces the supported services mapped to an ATM in atm_service_mapping.
-     */
-    @Transactional
-    public void assignServicesToAtm(Long atmId, List<Long> serviceIds) {
-        Atm atm = atmRepository.findById(atmId)
-                .orElseThrow(() -> new AtmNotFoundException("ATM not found with id: " + atmId));
+	/**
+	 * Replaces the supported services mapped to an ATM in atm_service_mapping.
+	 */
+	@Transactional
 
-        List<Long> cleanIds = serviceIds == null
-                ? Collections.emptyList()
-                : serviceIds.stream().filter(Objects::nonNull).distinct().toList();
+	public void assignServicesToAtm(Long atmId, List<Long> serviceIds) {
 
-        Set<AtmServiceType> mappedServices = cleanIds.isEmpty()
-                ? new LinkedHashSet<>()
-                : new LinkedHashSet<>(serviceTypeRepository.findAllById(cleanIds));
+		Atm atm = atmRepository.findById(atmId)
+				.orElseThrow(() -> new AtmNotFoundException("ATM not found with id: " + atmId));
 
-        atm.setSupportedServices(mappedServices);
-        atmRepository.save(atm);
+		List<Long> cleanIds = serviceIds == null ? Collections.emptyList()
+				: serviceIds.stream().filter(Objects::nonNull).distinct().toList();
 
-        String serviceNames = mappedServices.stream()
-                .map(AtmServiceType::getServiceName)
-                .sorted()
-                .collect(Collectors.joining(", "));
-        auditService.logAction(
-                ACTION_MAP_SERVICES,
-                AuditService.ENTITY_ATM,
-                atm.getAtmId(),
-                "Mapped services for ATM " + atm.getAtmCode() + ": [" + serviceNames + "]"
-        );
-    }
+		List<AtmServiceType> foundServices = cleanIds.isEmpty() ? Collections.emptyList()
+				: serviceTypeRepository.findAllById(cleanIds);
 
-    @Transactional(readOnly = true)
-    public List<Long> getAssignedServiceIds(Long atmId) {
-        Atm atm = atmRepository.findById(atmId)
-                .orElseThrow(() -> new AtmNotFoundException("ATM not found with id: " + atmId));
-        if (atm.getSupportedServices() == null) {
-            return Collections.emptyList();
-        }
-        return atm.getSupportedServices().stream()
-                .map(AtmServiceType::getServiceId)
-                .toList();
-    }
+		if (foundServices.size() != cleanIds.size()) {
+			Set<Long> foundIds = foundServices.stream().map(AtmServiceType::getServiceId).collect(Collectors.toSet());
+
+			List<Long> invalidIds = cleanIds.stream().filter(id -> !foundIds.contains(id)).toList();
+
+			throw new IllegalArgumentException("Invalid ATM service IDs: " + invalidIds);
+		}
+
+		Set<AtmServiceType> mappedServices = new LinkedHashSet<>(foundServices);
+
+		atm.setSupportedServices(mappedServices);
+		atmRepository.save(atm);
+
+		String serviceNames = mappedServices.stream().map(AtmServiceType::getServiceName).sorted()
+				.collect(Collectors.joining(", "));
+
+		auditService.logAction(ACTION_MAP_SERVICES, AuditService.ENTITY_ATM, atm.getAtmId(),
+				"Mapped services for ATM " + atm.getAtmCode() + ": [" + serviceNames + "]");
+	}
+
+	@Transactional(readOnly = true)
+	public List<Long> getAssignedServiceIds(Long atmId) {
+		Atm atm = atmRepository.findById(atmId)
+				.orElseThrow(() -> new AtmNotFoundException("ATM not found with id: " + atmId));
+		if (atm.getSupportedServices() == null) {
+			return Collections.emptyList();
+		}
+		return atm.getSupportedServices().stream().map(AtmServiceType::getServiceId).toList();
+	}
 }
-

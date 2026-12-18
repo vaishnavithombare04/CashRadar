@@ -1,56 +1,124 @@
+
 package com.smartatm.controller;
+
+import com.smartatm.dto.AtmFormDto;
+import com.smartatm.dto.AtmResponseDto;
+import com.smartatm.entity.Atm;
+import com.smartatm.enums.OperationalStatus;
+import com.smartatm.service.AtmService;
+import com.smartatm.service.AtmServiceTypeService;
+
+import jakarta.validation.Valid;
+
+import java.net.URI;
 import java.util.List;
 
-import org.springframework.web.bind.annotation.RestController;
-
-import com.smartatm.entity.Atm;
-import com.smartatm.service.AtmService;
-
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/atms")
 public class AtmController {
-	private final AtmService atmService;
-	
-	public AtmController(AtmService atmService) {//Spring automatically injects the AtmService bean into the controller. Since it has one constructor, @Autowired is not required.
-		
-		this.atmService=atmService;
-	}
-	
-	//method for get for all atms
-	@GetMapping
-	public List<Atm> getAllAtms(){
-		return atmService.getAllAtms();//It sends the returned List<Atm> back to Spring.
-		
-	}
-	@GetMapping("/{id}")
-	public Atm getAtmById(@PathVariable Long id) {
-		return atmService.getAtmById(id);
-	}
-	
-	@PostMapping
-	public Atm createAtm(@RequestBody Atm atm) {//@RequestBody converts incoming JSON into an Atm object.
-	    return atmService.createAtm(atm);
-	}
-	@PutMapping("/{id}")
-	public Atm updateAtm(
-	        @PathVariable Long id,
-	        @RequestBody Atm updatedAtm) {
 
-	    return atmService.updateAtm(id, updatedAtm);
-	}
+    private final AtmService atmService;
+    private final AtmServiceTypeService atmServiceTypeService;
 
-	@DeleteMapping("/{id}")
-	public ResponseEntity<Atm> deactivateAtm(@PathVariable Long id) {
-	    return ResponseEntity.ok(atmService.deactivateAtm(id));
-	}
+    public AtmController(
+            AtmService atmService,
+            AtmServiceTypeService atmServiceTypeService) {
+        this.atmService = atmService;
+        this.atmServiceTypeService = atmServiceTypeService;
+    }
 
+    // Get all ATMs
+    @GetMapping
+    public List<AtmResponseDto> getAllAtms() {
+        return atmService.getAllAtmResponses();
+    }
+
+    // Get ATM by ID
+    @GetMapping("/{id}")
+    public AtmResponseDto getAtmById(@PathVariable Long id) {
+        return atmService.getAtmResponseById(id);
+    }
+
+    // Create ATM
+    @PostMapping
+    public ResponseEntity<AtmResponseDto> createAtm(
+            @Valid @RequestBody AtmFormDto atmForm) {
+
+        Atm createdAtm = atmService.createAtm(atmForm);
+
+        atmServiceTypeService.assignServicesToAtm(
+                createdAtm.getAtmId(),
+                atmForm.getServiceIds()
+        );
+
+        AtmResponseDto response =
+                atmService.getAtmResponseById(createdAtm.getAtmId());
+
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(createdAtm.getAtmId())
+                .toUri();
+
+        return ResponseEntity.created(location).body(response);
+    }
+
+    // Update ATM
+    @PutMapping("/{id}")
+    public ResponseEntity<AtmResponseDto> updateAtm(
+            @PathVariable Long id,
+            @Valid @RequestBody AtmFormDto atmForm) {
+
+        atmService.updateAtm(id, atmForm);
+
+        atmServiceTypeService.assignServicesToAtm(
+                id,
+                atmForm.getServiceIds()
+        );
+
+        AtmResponseDto response = atmService.getAtmResponseById(id);
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Deactivate ATM
+    @PatchMapping("/{id}/deactivate")
+    public ResponseEntity<AtmResponseDto> deactivateAtm(
+            @PathVariable Long id) {
+
+        atmService.deactivateAtm(id);
+
+        return ResponseEntity.ok(
+                atmService.getAtmResponseById(id)
+        );
+    }
+
+    // Activate ATM
+    @PatchMapping("/{id}/activate")
+    public ResponseEntity<AtmResponseDto> activateAtm(
+            @PathVariable Long id) {
+
+        atmService.activateAtm(id);
+
+        return ResponseEntity.ok(
+                atmService.getAtmResponseById(id)
+        );
+    }
+
+    // Update operational status
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<AtmResponseDto> updateOperationalStatus(
+            @PathVariable Long id,
+            @RequestParam OperationalStatus status) {
+
+        atmService.updateOperationalStatus(id, status);
+
+        return ResponseEntity.ok(
+                atmService.getAtmResponseById(id)
+        );
+    }
 }

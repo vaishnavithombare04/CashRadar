@@ -1,6 +1,7 @@
 package com.smartatm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import com.smartatm.security.RoleBasedAuthenticationSuccessHandler;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -35,7 +36,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(IssueController.class)
 @Import(SecurityConfig.class)
 class IssueControllerTest {
-
+	@MockBean
+	private RoleBasedAuthenticationSuccessHandler successHandler;
     @Autowired
     private MockMvc mockMvc;
 

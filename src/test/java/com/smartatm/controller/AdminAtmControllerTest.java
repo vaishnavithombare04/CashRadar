@@ -1,6 +1,8 @@
 package com.smartatm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import com.smartatm.security.RoleBasedAuthenticationSuccessHandler;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -24,7 +26,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,7 +36,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(AdminAtmController.class)
 @Import(SecurityConfig.class)
 class AdminAtmControllerTest {
-
+	@MockBean
+	private RoleBasedAuthenticationSuccessHandler successHandler;
     @Autowired
     private MockMvc mockMvc;
 

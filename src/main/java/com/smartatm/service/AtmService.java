@@ -1,6 +1,9 @@
 package com.smartatm.service;
 
 import com.smartatm.dto.AtmFormDto;
+import com.smartatm.dto.AtmResponseDto;
+import com.smartatm.entity.AtmServiceType;
+import java.util.Objects;
 import com.smartatm.entity.Atm;
 import com.smartatm.enums.OperationalStatus;
 import com.smartatm.exception.AtmNotFoundException;
@@ -283,4 +286,50 @@ public class AtmService {
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
+
+@Transactional(readOnly = true)
+public List<AtmResponseDto> getAllAtmResponses() {
+
+    return atmRepository.findAllByOrderByCreatedAtDesc()
+            .stream()
+            .map(this::toAtmResponseDto)
+            .toList();
+}
+
+@Transactional(readOnly = true)
+public AtmResponseDto getAtmResponseById(Long id) {
+
+    Atm atm = findAtmOrThrow(id);
+
+    return toAtmResponseDto(atm);
+}
+
+private AtmResponseDto toAtmResponseDto(Atm atm) {
+
+    List<String> serviceNames = atm.getSupportedServices() == null
+            ? List.of()
+            : atm.getSupportedServices()
+                    .stream()
+                    .map(AtmServiceType::getServiceName)
+                    .filter(Objects::nonNull)
+                    .sorted()
+                    .toList();
+
+    return new AtmResponseDto(
+            atm.getAtmId(),
+            atm.getAtmCode(),
+            atm.getBranchName(),
+            atm.getAddressLine(),
+            atm.getArea(),
+            atm.getCity(),
+            atm.getState(),
+            atm.getPinCode(),
+            atm.getContactDetails(),
+            atm.getOperationalStatus(),
+            atm.isActive(),
+            atm.getCreatedAt(),
+            serviceNames
+    );
+}
+
 }

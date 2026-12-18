@@ -1,6 +1,7 @@
 package com.smartatm.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -28,98 +29,86 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import com.smartatm.security.RoleBasedAuthenticationSuccessHandler;
 
 /**
- * Web MVC & Spring Security tests for CashController routes, validation, CSRF, and RBAC.
+ * Web MVC & Spring Security tests for CashController routes, validation, CSRF,
+ * and RBAC.
  */
 @WebMvcTest(CashController.class)
 @Import(SecurityConfig.class)
 class CashControllerTest {
+	@MockBean
+	private RoleBasedAuthenticationSuccessHandler successHandler;
+	@Autowired
+	private MockMvc mockMvc;
 
-    @Autowired
-    private MockMvc mockMvc;
+	@MockBean
+	private CashAvailabilityService cashAvailabilityService;
 
-    @MockBean
-    private CashAvailabilityService cashAvailabilityService;
+	@MockBean
+	private CustomUserDetailsService customUserDetailsService;
 
-    @MockBean
-    private CustomUserDetailsService customUserDetailsService;
+	@Test
+	void showCashUpdateForm_unauthenticated_redirectsToLogin() throws Exception {
+		mockMvc.perform(get("/admin/cash/update/1")).andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrlPattern("**/login"));
+	}
 
-    @Test
-    void showCashUpdateForm_unauthenticated_redirectsToLogin() throws Exception {
-        mockMvc.perform(get("/admin/cash/update/1"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/login"));
-    }
+	@Test
+	@WithMockUser(roles = "CUSTOMER")
+	void showCashUpdateForm_asCustomer_isForbidden() throws Exception {
+		mockMvc.perform(get("/admin/cash/update/1")).andExpect(status().isForbidden())
+				.andExpect(forwardedUrl("/access-denied"));
+	}
 
-    @Test
-    @WithMockUser(roles = "CUSTOMER")
-    void showCashUpdateForm_asCustomer_isForbidden() throws Exception {
-        mockMvc.perform(get("/admin/cash/update/1"))
-                .andExpect(status().isForbidden())
-                .andExpect(forwardedUrl("/access-denied"));
-    }
+	@Test
+	@WithMockUser(roles = "OPS_ADMIN")
+	void showCashUpdateForm_asOpsAdmin_returnsFormView() throws Exception {
+		Atm atm = new Atm();
+		atm.setAtmId(1L);
+		atm.setAtmCode("ATM-PUN-001");
 
-    @Test
-    @WithMockUser(roles = "OPS_ADMIN")
-    void showCashUpdateForm_asOpsAdmin_returnsFormView() throws Exception {
-        Atm atm = new Atm();
-        atm.setAtmId(1L);
-        atm.setAtmCode("ATM-PUN-001");
+		CashUpdateFormDto formDto = new CashUpdateFormDto();
+		formDto.setAtmId(1L);
+		formDto.setEntries(List.of(new CashUpdateFormDto.DenominationEntryDto(1L, 100, 0)));
 
-        CashUpdateFormDto formDto = new CashUpdateFormDto();
-        formDto.setAtmId(1L);
-        formDto.setEntries(List.of(new CashUpdateFormDto.DenominationEntryDto(1L, 100, 0)));
+		when(cashAvailabilityService.getAtmForCashManagement(1L)).thenReturn(atm);
+		when(cashAvailabilityService.prepareCashUpdateForm(1L)).thenReturn(formDto);
 
-        when(cashAvailabilityService.getAtmForCashManagement(1L)).thenReturn(atm);
-        when(cashAvailabilityService.prepareCashUpdateForm(1L)).thenReturn(formDto);
+		mockMvc.perform(get("/admin/cash/update/1")).andExpect(status().isOk())
+				.andExpect(view().name("cash/cash-update-form")).andExpect(model().attributeExists("atm", "cashForm"));
+	}
 
-        mockMvc.perform(get("/admin/cash/update/1"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("cash/cash-update-form"))
-                .andExpect(model().attributeExists("atm", "cashForm"));
-    }
+	@Test
+	@WithMockUser(roles = "OPS_ADMIN")
+	void submitCashUpdate_validWithCsrf_redirectsToHistory() throws Exception {
+		CashUpdate saved = new CashUpdate();
+		saved.setTotalEstimatedCash(new BigDecimal("40000"));
+		when(cashAvailabilityService.recordCashUpdate(eq(1L), any(), any())).thenReturn(saved);
 
-    @Test
-    @WithMockUser(roles = "OPS_ADMIN")
-    void submitCashUpdate_validWithCsrf_redirectsToHistory() throws Exception {
-        CashUpdate saved = new CashUpdate();
-        saved.setTotalEstimatedCash(new BigDecimal("40000"));
-        when(cashAvailabilityService.recordCashUpdate(eq(1L), any(), any())).thenReturn(saved);
+		mockMvc.perform(post("/admin/cash/update/1").with(csrf()).param("entries[0].denominationId", "1")
+				.param("entries[0].denominationValue", "100").param("entries[0].noteCount", "100"))
+				.andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/cash/history/1"));
+	}
 
-        mockMvc.perform(post("/admin/cash/update/1")
-                        .with(csrf())
-                        .param("entries[0].denominationId", "1")
-                        .param("entries[0].denominationValue", "100")
-                        .param("entries[0].noteCount", "100"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/admin/cash/history/1"));
-    }
+	@Test
+	@WithMockUser(roles = "OPS_ADMIN")
+	void submitCashUpdate_negativeNoteCount_returnsFormWithErrors() throws Exception {
+		Atm atm = new Atm();
+		atm.setAtmId(1L);
+		when(cashAvailabilityService.getAtmForCashManagement(1L)).thenReturn(atm);
 
-    @Test
-    @WithMockUser(roles = "OPS_ADMIN")
-    void submitCashUpdate_negativeNoteCount_returnsFormWithErrors() throws Exception {
-        Atm atm = new Atm();
-        atm.setAtmId(1L);
-        when(cashAvailabilityService.getAtmForCashManagement(1L)).thenReturn(atm);
+		mockMvc.perform(post("/admin/cash/update/1").with(csrf()).param("entries[0].denominationId", "1")
+				.param("entries[0].denominationValue", "100").param("entries[0].noteCount", "-1"))
+				.andExpect(status().isOk()).andExpect(view().name("cash/cash-update-form"))
+				.andExpect(model().hasErrors());
+	}
 
-        mockMvc.perform(post("/admin/cash/update/1")
-                        .with(csrf())
-                        .param("entries[0].denominationId", "1")
-                        .param("entries[0].denominationValue", "100")
-                        .param("entries[0].noteCount", "-1"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("cash/cash-update-form"))
-                .andExpect(model().hasErrors());
-    }
-
-    @Test
-    @WithMockUser(roles = "OPS_ADMIN")
-    void submitCashUpdate_missingCsrf_isForbidden() throws Exception {
-        mockMvc.perform(post("/admin/cash/update/1")
-                        .param("entries[0].denominationId", "1")
-                        .param("entries[0].noteCount", "10"))
-                .andExpect(status().isForbidden());
-    }
+	@Test
+	@WithMockUser(roles = "OPS_ADMIN")
+	void submitCashUpdate_missingCsrf_isForbidden() throws Exception {
+		mockMvc.perform(post("/admin/cash/update/1").param("entries[0].denominationId", "1")
+				.param("entries[0].noteCount", "10")).andExpect(status().isForbidden());
+	}
 }
-
