@@ -1,6 +1,7 @@
 package com.smartatm.controller;
 
 import static org.mockito.Mockito.verify;
+import com.smartatm.security.RoleBasedAuthenticationSuccessHandler;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
@@ -27,7 +28,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(DashboardController.class)
 @Import(SecurityConfig.class)
 class DashboardControllerTest {
-
+	@MockBean
+	private RoleBasedAuthenticationSuccessHandler successHandler;
     @Autowired
     private MockMvc mockMvc;
 
