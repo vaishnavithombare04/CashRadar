@@ -92,7 +92,9 @@ public class SecurityConfig {
     public SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
 
         http.authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR)
-                .permitAll().requestMatchers("/login", "/register", "/access-denied", "/css/**", "/js/**", "/images/**")
+                .permitAll()
+                .requestMatchers("/login", "/register", "/access-denied", "/css/**", "/js/**", "/images/**", "/about",
+                        "/contact")
                 .permitAll()
                 // Public ATM search and locator
                 .requestMatchers(HttpMethod.GET, "/", "/atms/search", "/atms/**").permitAll()
