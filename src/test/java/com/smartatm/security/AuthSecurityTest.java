@@ -23,14 +23,17 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.TestPropertySource;
 
 /**
  * Web MVC & Spring Security tests for authentication routes, CSRF protection, and RBAC rules.
  */
 @WebMvcTest(AuthController.class)
 @Import(SecurityConfig.class)
+@TestPropertySource(properties = {
+    "smartatm.jwt.secret=CashRadarTestSecretKeyForJwt1234567890ABC"
+})
 class AuthSecurityTest {
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -39,7 +42,10 @@ class AuthSecurityTest {
 
     @MockBean
     private CustomUserDetailsService customUserDetailsService;
-
+    
+    @MockBean
+    private RoleBasedAuthenticationSuccessHandler successHandler;
+    
     @Test
     void loginPage_isPubliclyAccessible() throws Exception {
         mockMvc.perform(get("/login"))

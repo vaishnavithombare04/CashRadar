@@ -1,8 +1,13 @@
+
 package com.smartatm.entity;
+
+import com.smartatm.enums.CashTransactionType;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,20 +18,24 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Immutable snapshot of an ATM's estimated cash availability at a given time.
- * Maps to the 'cash_updates' table.
+ * Immutable snapshot of an ATM's estimated cash availability.
+ * Each deposit or withdrawal creates a new snapshot.
  */
 @Entity
 @Table(
     name = "cash_updates",
     indexes = {
-        @Index(name = "idx_cash_updates_atm_time", columnList = "atm_id, update_time")
+        @Index(
+            name = "idx_cash_updates_atm_time",
+            columnList = "atm_id, update_time"
+        )
     }
 )
 public class CashUpdate {
@@ -44,7 +53,16 @@ public class CashUpdate {
     @JoinColumn(name = "updated_by")
     private User updatedBy;
 
-    @Column(name = "total_estimated_cash", nullable = false, precision = 12, scale = 2)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "transaction_type", nullable = false, length = 20)
+    private CashTransactionType transactionType;
+
+    @Column(
+        name = "total_estimated_cash",
+        nullable = false,
+        precision = 12,
+        scale = 2
+    )
     private BigDecimal totalEstimatedCash;
 
     @Column(name = "remarks", length = 255)
@@ -53,7 +71,11 @@ public class CashUpdate {
     @Column(name = "update_time", nullable = false)
     private LocalDateTime updateTime;
 
-    @OneToMany(mappedBy = "cashUpdate", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(
+        mappedBy = "cashUpdate",
+        cascade = CascadeType.ALL,
+        orphanRemoval = true
+    )
     private List<CashUpdateDetail> details = new ArrayList<>();
 
     public CashUpdate() {
@@ -88,6 +110,14 @@ public class CashUpdate {
 
     public void setUpdatedBy(User updatedBy) {
         this.updatedBy = updatedBy;
+    }
+
+    public CashTransactionType getTransactionType() {
+        return transactionType;
+    }
+
+    public void setTransactionType(CashTransactionType transactionType) {
+        this.transactionType = transactionType;
     }
 
     public BigDecimal getTotalEstimatedCash() {
