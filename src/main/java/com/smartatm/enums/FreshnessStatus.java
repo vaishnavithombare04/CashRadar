@@ -6,7 +6,7 @@ package com.smartatm.enums;
  */
 public enum FreshnessStatus {
     RECENTLY_UPDATED("Recently Updated"),
-    OUTDATED("Update May Be Old"),
+    OUTDATED("Update before 24 hours !!"),
     NOT_AVAILABLE("Not Available / No Update Recorded");
 
     private final String displayLabel;

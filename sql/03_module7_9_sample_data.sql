@@ -1,5 +1,4 @@
--- Modules 7 & 9: ATM Issue Reporting & Reports — Schema & Sample Data Script
--- Run after sql/01_create_database.sql and sql/02_module3_sample_data.sql (MySQL 8.0)
+
 
 USE smart_atm_db;
 

@@ -1,6 +1,3 @@
--- Module 3: ATM Search & Locator — Schema & Sample Data Script
--- Run after sql/01_create_database.sql (MySQL 8.0)
-
 USE smart_atm_db;
 
 CREATE TABLE IF NOT EXISTS atm_services (
@@ -152,7 +149,6 @@ FROM atms a
 WHERE a.atm_code = 'ATM-PUN-005'
   AND NOT EXISTS (SELECT 1 FROM cash_updates cu WHERE cu.atm_id = a.atm_id);
 
--- Note: ATM-PUN-006 & ATM-PUN-007 intentionally have NO cash_updates rows to test NOT_AVAILABLE state.
 
 -- 6. Seed Denomination Breakdown Details for ATM-PUN-001 (425000 = 600*500 + 400*200 + 450*100)
 INSERT INTO cash_update_details (cash_update_id, denomination_id, note_count, estimated_amount)
